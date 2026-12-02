@@ -487,7 +487,7 @@ describe("Cloudflare Worker Router + BridgeRegistry SQLite DO", () => {
 
     const css = fs.readFileSync(path.join(root, "public/styles.css"), "utf8");
     assert.match(css, /container:\s*arch-diagram\s*\/\s*inline-size/);
-    assert.match(css, /@container\s+arch-diagram\s*\(min-width:\s*880px\)/);
+    assert.match(css, /@container\s+arch-diagram\s*\(min-width:\s*960px\)/);
     assert.match(css, /--paper:\s*#1c1a17/);
     assert.match(css, /\[data-embed="1"\]/);
 

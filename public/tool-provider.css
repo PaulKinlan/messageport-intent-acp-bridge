@@ -59,13 +59,17 @@ body {
   border-radius: 999px;
   border: 1px solid var(--accent);
   color: var(--accent);
+  white-space: nowrap;
+  flex-shrink: 0;
+  overflow-wrap: normal;
 }
 
 .provider-meta {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.72rem;
   color: var(--muted);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
+  word-break: normal;
 }
 
 .provider-pre {
@@ -78,9 +82,11 @@ body {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.74rem;
   line-height: 1.45;
+  max-inline-size: 100%;
   min-block-size: 112px;
   max-block-size: 175px;
   overflow: auto;
   white-space: pre-wrap;
-  word-break: break-word;
+  overflow-wrap: break-word;
+  word-break: normal;
 }

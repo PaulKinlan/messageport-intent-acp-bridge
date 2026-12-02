@@ -35,23 +35,29 @@
       <p class="kicker">Track 9 · Agent Bridges &amp; Discovery · MessagePort + ACP + Binary Framing</p>
       <h1 id="page-title">MessagePort Intent &amp; ACP Bridge</h1>
       <p class="lede">
-        <strong>Problem &amp; Hypothesis:</strong> Cross-origin web tools and local ACP agents should connect through attenuated, user-mediated channels without exposing ambient cookies, raw DOM state, local filesystem paths, or URL-embedded bearer secrets. A Hub Broker handing off single-tool <code>MessagePort</code> channels, stripping hostile <code>cwd</code>/<code>mcpServers</code> fields, framing binary streams via <code>portwire</code>, and resuming SSE via <code>Last-Event-ID</code> isolates every boundary cleanly.
+        Connecting web apps and external AI agents today usually means wiring custom OAuth apps, copying raw API keys into URLs, or handing one page access to every tool you own. This browser patch bay tests a cleaner pattern built on standard <a href="https://developer.mozilla.org/en-US/docs/Web/API/MessageChannel" target="_blank" rel="noopener noreferrer"><code>MessageChannel</code> / <code>MessagePort</code></a> pipes, the <a href="https://agentclientprotocol.com/" target="_blank" rel="noopener noreferrer">Agent Client Protocol (ACP)</a> over <a href="https://www.jsonrpc.org/specification" target="_blank" rel="noopener noreferrer">JSON-RPC 2.0</a>, binary framing, and <a href="https://html.spec.whatwg.org/multipage/server-sent-events.html" target="_blank" rel="noopener noreferrer">Server-Sent Events (SSE)</a> cursor resume.
       </p>
     </section>
 
-    <section class="why-callout" aria-label="Falsifiable signals and quick start">
+    <section class="why-callout" aria-label="Why this matters, what it opens up, and how the tests work">
       <div class="why-callout-grid">
         <div class="why-callout-item">
-          <span class="why-label">Confirm signal</span>
-          <p>Transferred <code>MessagePort</code> reaches exactly 1 tool while sibling calls fail with <code>-32602</code>; hostile <code>cwd: "/etc"</code> and <code>mcpServers</code> are stripped before the ACP Worker executes; <code>portwire</code> round-trips 32 KiB buffers, nested ports, and streams byte-identically; <code>Last-Event-ID</code> resumes SQLite SSE with zero drops or duplicates.</p>
+          <span class="why-label">Why this matters</span>
+          <p>
+            Early cross-site tool ideas like Web Intents stalled on scoped permissions, and modern browser-to-agent bridges often leak bearer tokens in query strings or let untrusted sites set working directories (<code>cwd</code>) and auto-approve actions. Browser <a href="https://developer.mozilla.org/en-US/docs/Web/Privacy/State_Partitioning" target="_blank" rel="noopener noreferrer">Storage Partitioning</a> also isolates embedded iframes from a user's top-level tool registry.
+          </p>
         </div>
         <div class="why-callout-item">
-          <span class="why-label">Security boundary</span>
-          <p>Bearer and channel secrets are rejected with <code>400 URL_SECRET_FORBIDDEN</code> if placed in query strings (<code>?token=</code>) or paths (<code>/mcp/live/&lt;ch&gt;/&lt;tok&gt;</code>). Live tabs register only <code>SHA-256(origin:secret)</code> and authenticate via request headers.</p>
+          <span class="why-label">What this opens up</span>
+          <p>
+            Replacing bespoke N×M agent integrations with browser-native <code>MessagePort</code> handoffs: a single user-controlled Hub grants a website access to one exact tool (such as a <a href="https://webmachinelearning.github.io/webmcp/" target="_blank" rel="noopener noreferrer">WebMCP</a> catalog search), gates local ACP agent permissions in one place, streams binary files cleanly over 15 KiB pipes, and authenticates live tabs via origin-bound SHA-256 headers.
+          </p>
         </div>
         <div class="why-callout-item">
-          <span class="why-label">What to try first</span>
-          <p>Run the <strong>3 Quickstart Probes</strong> below: grant a 1-tool <code>MessagePort</code> and test sibling refusal, inject hostile ACP params into <code>/acp-worker.js</code>, and compare <code>portwire</code> binary framing against naive <code>JSON.stringify</code>.</p>
+          <span class="why-label">How the tests work</span>
+          <p>
+            Run the <strong>3 Quickstart Probes</strong> below to execute four live benches backed by a Dedicated Worker (<code>/acp-worker.js</code>), an opaque sandboxed iframe (<code>/tool-provider.html</code>), and a Cloudflare SQLite Durable Object (<code>BridgeRegistry</code>).
+          </p>
         </div>
       </div>
     </section>
@@ -67,7 +73,7 @@
     <figure class="diagram-card" aria-label="Architecture of MessagePort intent handoff, ACP permission gating, and SQLite Durable Object broker">
       <div class="arch-head">
         <span class="arch-kicker">Architecture</span>
-        <span class="arch-heading">Origin-Attenuated MessagePort Handoff + Hub-Mediated ACP &amp; Durable Object Stream</span>
+        <span class="arch-heading">How a Hub Broker isolates site tools, local ACP workers, and live browser tabs</span>
       </div>
 
       <div class="arch-origin-zone">
@@ -75,12 +81,12 @@
         <div class="arch-flow">
           <div class="arch-node arch-node-client">
             <span class="arch-node-tag">Untrusted Site</span>
-            <strong class="arch-node-title">Requesting Page</strong>
+            <strong class="arch-node-title">Requesting Website</strong>
             <code class="arch-code-pill">pick(intent) / acp.prompt()</code>
             <ul class="arch-bullets">
-              <li>Holds only 1-tool <code>MessagePort</code></li>
-              <li>Cannot read provider cookies or DOM</li>
-              <li>Cannot select <code>cwd</code> or auto-approve permissions</li>
+              <li>Receives a <code>MessagePort</code> scoped to 1 tool only</li>
+              <li>Cannot read provider cookies or page DOM</li>
+              <li>Cannot choose local <code>cwd</code> or approve its own permissions</li>
             </ul>
           </div>
 
@@ -92,19 +98,19 @@
           </div>
 
           <div class="arch-node arch-node-broker">
-            <span class="arch-node-tag">First-Party Hub</span>
+            <span class="arch-node-tag">User-Controlled Hub</span>
             <strong class="arch-node-title">Hub Broker &amp; Consent UI</strong>
             <code class="arch-code-pill">top-level popup · window.top === window</code>
             <ol class="arch-steps">
-              <li>Verifies <code>event.origin</code> &amp; <code>event.source</code></li>
-              <li>Strips hostile <code>cwd</code> &amp; <code>mcpServers</code></li>
-              <li>Routes <code>session/request_permission</code> to owner UI only</li>
-              <li>Frames binary buffers &amp; streams over 15 KiB <code>portwire</code> chunks</li>
+              <li>Checks <code>event.origin</code> &amp; <code>event.source</code> before wiring ports</li>
+              <li>Strips untrusted <code>cwd</code> &amp; <code>mcpServers</code> fields from ACP calls</li>
+              <li>Routes <code>session/request_permission</code> only to Hub Owner controls</li>
+              <li>Splits binary buffers &amp; streams into 15 KiB <code>portwire</code> chunks</li>
             </ol>
           </div>
 
           <div class="arch-connector" aria-hidden="true">
-            <span class="arch-edge-label">Attenuated / Gated</span>
+            <span class="arch-edge-label">Scoped / Gated</span>
             <svg class="arch-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M12 4v16M6 14l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
             </svg>
@@ -115,14 +121,14 @@
               <span class="arch-status arch-status-allow">Isolated Provider</span>
               <strong class="arch-node-title">Opaque Tool Frame <span class="arch-inline-file">/tool-provider.html</span></strong>
               <code class="arch-code-pill arch-code-allow">sandbox="allow-scripts" · origin="null"</code>
-              <p class="arch-footnote">Allows granted tool; rejects sibling calls with <code>-32602</code>.</p>
+              <p class="arch-footnote">Runs only the granted tool; rejects sibling tools with <code>-32602</code>.</p>
             </div>
 
             <div class="arch-node arch-node-allow">
               <span class="arch-status arch-status-allow">Worker Agent</span>
               <strong class="arch-node-title">Dedicated Worker <span class="arch-inline-file">/acp-worker.js</span></strong>
               <code class="arch-code-pill arch-code-allow">cwd="/sandbox/hub-workspace"</code>
-              <p class="arch-footnote">Pauses until Hub Owner approves or denies permission.</p>
+              <p class="arch-footnote">Pauses execution until the Hub Owner clicks Approve or Deny.</p>
             </div>
           </div>
         </div>
@@ -133,13 +139,13 @@
             <span class="arch-worker-badge">Header Auth · Zero URL Secrets</span>
           </div>
           <p class="arch-worker-desc">
-            Persists registered intents (<code>/api/hub/intents</code>), ordered ACP events for <code>Last-Event-ID</code> SSE resume (<code>/api/acp/stream</code>), and <code>SHA-256(origin:secret)</code> live-tab hashes (<code>/api/live-bridge/register</code>). Rejects <code>?token=</code> or <code>/mcp/live/&lt;ch&gt;/&lt;tok&gt;</code> with <code>400 URL_SECRET_FORBIDDEN</code>.
+            Stores registered tool intents (<code>/api/hub/intents</code>), ordered ACP stream events for <code>Last-Event-ID</code> SSE resume (<code>/api/acp/stream</code>), and <code>SHA-256(origin:secret)</code> tab hashes (<code>/api/live-bridge/register</code>). Rejects query or path tokens with <code>400 URL_SECRET_FORBIDDEN</code>.
           </p>
         </div>
       </div>
 
       <figcaption>
-        Every cross-boundary call is attenuated at the transport layer: 1-tool <code>MessagePort</code> for site tools, Hub-sanitized ACP sessions for agents, 15 KiB binary frames for WebRTC pipes, and origin-bound SHA-256 digests with header auth for live tabs.
+        Every cross-origin boundary is narrowed at the transport layer: 1-tool <code>MessagePort</code> handoffs for site tools, Hub-sanitized ACP sessions for agents, 15 KiB binary frames for byte pipes, and SHA-256 header authentication for live tabs.
       </figcaption>
     </figure>
 
@@ -152,9 +158,9 @@
       </div>
       <div class="try-grid">
         <article class="try-card">
-          <h3>1. Attenuate a 1-Tool MessagePort</h3>
+          <h3>1. Grant One Tool Over a MessagePort</h3>
           <p>
-            Authorizes <code>catalog.search_books</code> via DO SQLite, transfers a single-tool <code>MessagePort</code> into the opaque provider iframe, calls the allowed tool, and proves <code>catalog.delete_inventory</code> is refused with <code>-32602</code>.
+            Grants <code>catalog.search_books</code>, hands a narrowed <code>MessagePort</code> to the sandboxed provider iframe, calls the allowed tool, and verifies that calling <code>catalog.delete_inventory</code> is blocked with <code>-32602</code>.
           </p>
           <div class="try-actions">
             <button type="button" id="quick-intent-btn" class="primary-btn">Run 1-Tool Handoff &amp; Escalation Test</button>
@@ -162,9 +168,9 @@
         </article>
 
         <article class="try-card">
-          <h3>2. Strip Hostile ACP Params &amp; Gate Permission</h3>
+          <h3>2. Strip Hostile ACP Fields &amp; Gate Approval</h3>
           <p>
-            Sends malicious <code>cwd: "/etc"</code> and <code>mcpServers: ["http://evil.invalid"]</code> into both <code>/acp-worker.js</code> and DO SQLite, proves stripping, rejects site auto-approve forgery, and queues permission for Hub Owner review.
+            Sends malicious <code>cwd: "/etc"</code> and <code>mcpServers</code> into <code>/acp-worker.js</code> and SQLite, confirms both are stripped, blocks a site forgery attempt, and pauses the agent for Hub Owner approval.
           </p>
           <div class="try-actions">
             <button type="button" id="quick-acp-btn" class="primary-btn">Run Hostile ACP Payload Probe</button>
@@ -172,9 +178,9 @@
         </article>
 
         <article class="try-card">
-          <h3>3. Compare portwire vs. JSON.stringify</h3>
+          <h3>3. Compare Binary portwire vs. JSON.stringify</h3>
           <p>
-            Sends a 32 KiB <code>Uint8Array</code>, a live nested <code>MessagePort</code>, and a 4-chunk <code>ReadableStream</code> over a 15 KiB byte pipe vs. naive <code>JSON.stringify</code> to verify lossless round-trip vs. silent corruption.
+            Sends a 32 KiB <code>Uint8Array</code>, a nested <code>MessagePort</code>, and a 4-chunk <code>ReadableStream</code> through a 15 KiB byte pipe vs. <code>JSON.stringify</code> to compare lossless framing against silent data loss.
           </p>
           <div class="try-actions">
             <button type="button" id="quick-portwire-btn" class="primary-btn">Run Binary Framing Matrix</button>
@@ -189,7 +195,7 @@
         <div>
           <h2 id="bench-intent-heading">1. Single-Tool MessagePort Intent Picker (Site ↔ Hub ↔ Opaque Provider)</h2>
           <p class="panel-sub">
-            Queries <code>GET /api/hub/intents</code>, records a grant in SQLite (<code>POST /api/hub/handoff</code>), and transfers a real <code>MessageChannel</code> port bound to one tool with <code>event.origin</code> verification.
+            Searches registered providers, records a 1-tool grant in SQLite, and hands a direct <code>MessagePort</code> to a sandboxed iframe with <code>event.origin</code> checks.
           </p>
         </div>
         <span id="intent-grant-pill" class="pill pill-neutral">No active port</span>
@@ -410,6 +416,36 @@
         </div>
       </div>
     </section>
+
+    <details class="glossary-panel">
+      <summary>Key terms &amp; further reading</summary>
+      <dl class="glossary-list">
+        <div class="glossary-item">
+          <dt><a href="https://developer.mozilla.org/en-US/docs/Web/API/MessageChannel" target="_blank" rel="noopener noreferrer">MessageChannel &amp; MessagePort ↗</a></dt>
+          <dd>Browser API for creating a private two-ended messaging pipe whose ports can be transferred between origins, iframes, and Workers.</dd>
+        </div>
+        <div class="glossary-item">
+          <dt><a href="https://agentclientprotocol.com/" target="_blank" rel="noopener noreferrer">Agent Client Protocol (ACP) ↗</a></dt>
+          <dd>JSON-RPC 2.0 session protocol for driving local or remote AI agents with explicit permission requests and streamed updates.</dd>
+        </div>
+        <div class="glossary-item">
+          <dt><a href="https://developer.mozilla.org/en-US/docs/Web/Privacy/State_Partitioning" target="_blank" rel="noopener noreferrer">Storage Partitioning ↗</a></dt>
+          <dd>Browser defense that isolates storage inside cross-site iframes, requiring a top-level Hub popup to read a user's shared tool registry.</dd>
+        </div>
+        <div class="glossary-item">
+          <dt><a href="https://html.spec.whatwg.org/multipage/server-sent-events.html" target="_blank" rel="noopener noreferrer">SSE &amp; Last-Event-ID ↗</a></dt>
+          <dd>Server-Sent Events streaming mechanism that sends the last received sequence number on reconnect so missed frames replay in order.</dd>
+        </div>
+        <div class="glossary-item">
+          <dt><a href="https://developer.mozilla.org/en-US/docs/Web/API/RTCDataChannel" target="_blank" rel="noopener noreferrer">RTCDataChannel &amp; Binary Framing ↗</a></dt>
+          <dd>Peer-to-peer byte transport whose ~16 KiB message limit requires chunked framing (like <code>portwire</code>) for binary arrays and streams.</dd>
+        </div>
+        <div class="glossary-item">
+          <dt><a href="https://www.jsonrpc.org/specification" target="_blank" rel="noopener noreferrer">JSON-RPC 2.0 ↗</a></dt>
+          <dd>Lightweight request/response message format used here for single-tool port calls and ACP broker RPC methods.</dd>
+        </div>
+      </dl>
+    </details>
   </main>
 </body>
 </html>
