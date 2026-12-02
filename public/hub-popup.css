@@ -1,0 +1,126 @@
+:root {
+  color-scheme: light dark;
+  --paper: #f6f3ec;
+  --surface: #ffffff;
+  --hairline: #cfc8b8;
+  --ink: #161614;
+  --muted: #57534e;
+  --accent: #0f766e;
+  --accent-ink: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #1c1a17;
+    --surface: #25221e;
+    --hairline: #3d3830;
+    --ink: #eae5dc;
+    --muted: #b8b0a4;
+    --accent: #2dd4bf;
+    --accent-ink: #0f1715;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 1rem;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.popup-shell {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.popup-kicker {
+  margin: 0 0 0.2rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+}
+
+h1 {
+  margin: 0 0 0.3rem;
+  font-size: 1.25rem;
+}
+
+.popup-sub {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--muted);
+}
+
+.popup-card {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  padding: 0.85rem;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.82rem;
+}
+
+.field-label {
+  font-weight: 600;
+  font-size: 0.82rem;
+}
+
+select {
+  width: 100%;
+  padding: 0.45rem 0.55rem;
+  border-radius: 5px;
+  border: 1px solid var(--hairline);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+}
+
+.popup-actions {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+button {
+  cursor: pointer;
+  padding: 0.5rem 0.85rem;
+  border-radius: 5px;
+  font: inherit;
+  font-weight: 600;
+}
+
+.primary-btn {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: 1px solid var(--accent);
+}
+
+.secondary-btn {
+  background: transparent;
+  color: var(--ink);
+  border: 1px solid var(--hairline);
+}
+
+.popup-status {
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.76rem;
+  color: var(--muted);
+}

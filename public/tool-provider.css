@@ -1,0 +1,86 @@
+:root {
+  color-scheme: light dark;
+  --bg: #faf8f4;
+  --ink: #161614;
+  --muted: #57534e;
+  --border: #cfc8b8;
+  --code-bg: #18181b;
+  --code-ink: #f4f4f5;
+  --accent: #0f766e;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1c1a17;
+    --ink: #eae5dc;
+    --muted: #b8b0a4;
+    --border: #3d3830;
+    --code-bg: #141311;
+    --code-ink: #eae5dc;
+    --accent: #2dd4bf;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  padding: 0.75rem;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+}
+
+.provider-wrap {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.provider-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.provider-title {
+  font-weight: 600;
+  font-size: 0.84rem;
+}
+
+.provider-badge {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  padding: 0.14rem 0.45rem;
+  border-radius: 999px;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+.provider-meta {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.72rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.provider-pre {
+  margin: 0;
+  padding: 0.6rem;
+  border-radius: 5px;
+  border: 1px solid var(--border);
+  background: var(--code-bg);
+  color: var(--code-ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  min-block-size: 112px;
+  max-block-size: 175px;
+  overflow: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}

@@ -1,0 +1,44 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "messageport-intent-acp-bridge",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-29",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/",
+      "/index.html",
+      "/styles.css",
+      "/app.js",
+      "/acp-worker.js",
+      "/tool-provider.html",
+      "/tool-provider.js",
+      "/tool-provider.css",
+      "/hub-popup.html",
+      "/hub-popup.js",
+      "/hub-popup.css",
+      "/lib/*",
+      "/api/*",
+      "/mcp/*"
+    ]
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "BRIDGE_REGISTRY",
+        "class_name": "BridgeRegistry"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["BridgeRegistry"]
+    }
+  ],
+  "observability": {
+    "enabled": true
+  }
+}

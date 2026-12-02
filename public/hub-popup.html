@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Top-Level Hub Picker — MessagePort Intent &amp; ACP Bridge</title>
+  <link rel="stylesheet" href="/hub-popup.css">
+  <script type="module" src="/hub-popup.js"></script>
+</head>
+<body>
+  <main class="popup-shell">
+    <header class="popup-header">
+      <p class="popup-kicker">First-Party Top-Level Hub Window</p>
+      <h1>Single-Tool Intent Picker</h1>
+      <p class="popup-sub">
+        Opened as a top-level browsing context so storage is unpartitioned (<code>window.top === window</code>) and consent happens in a visible window.
+      </p>
+    </header>
+
+    <section class="popup-card">
+      <div class="meta-row">
+        <span>Origin:</span>
+        <code id="popup-origin">checking...</code>
+      </div>
+      <div class="meta-row">
+        <span>First-party localStorage:</span>
+        <code id="popup-storage">checking...</code>
+      </div>
+      <div class="meta-row">
+        <span>Requested intent:</span>
+        <code id="popup-intent">waiting for opener...</code>
+      </div>
+    </section>
+
+    <section class="popup-card">
+      <label class="field-label" for="popup-tool-select">Select exactly 1 tool to grant over MessagePort</label>
+      <select id="popup-tool-select">
+        <option value="catalog.search_books">catalog.search_books (Catalog Provider — read-only)</option>
+        <option value="planner.find_slot">planner.find_slot (Schedule Planner — read-only)</option>
+      </select>
+      <div class="popup-actions">
+        <button type="button" id="popup-approve-btn" class="primary-btn">Grant 1-Tool MessagePort</button>
+        <button type="button" id="popup-deny-btn" class="secondary-btn">Decline</button>
+      </div>
+    </section>
+
+    <p id="popup-status" class="popup-status" aria-live="polite">Ready for opener handshake.</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,415 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MessagePort Intent &amp; ACP Bridge — Attenuated Channels, Binary Framing &amp; Streamable Resume</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <nav class="breadcrumb" aria-label="Primary essays and specifications">
+        <a href="https://aifoc.us/labs/" target="_blank" rel="noopener noreferrer">aifoc.us / Labs</a>
+        <span class="sep" aria-hidden="true">/</span>
+        <a href="https://github.com/PaulKinlan/messageport-intent-acp-bridge" target="_blank" rel="noopener noreferrer">GitHub</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://agentclientprotocol.com/" target="_blank" rel="noopener noreferrer">ACP Spec</a>
+        <span class="sep" aria-hidden="true">·</span>
+        <a href="https://developer.mozilla.org/en-US/docs/Web/API/MessageChannel" target="_blank" rel="noopener noreferrer">MessageChannel (MDN)</a>
+      </nav>
+      <div class="status-pills" aria-live="polite">
+        <span id="worker-status-pill" class="pill pill-warn">ACP Worker: Booting…</span>
+        <span id="provider-status-pill" class="pill pill-warn">Provider Frame: Loading…</span>
+        <span id="do-status-pill" class="pill pill-neutral">DO SQLite: Ready</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container page-main">
+    <section class="hero" aria-labelledby="page-title">
+      <p class="kicker">Track 9 · Agent Bridges &amp; Discovery · MessagePort + ACP + Binary Framing</p>
+      <h1 id="page-title">MessagePort Intent &amp; ACP Bridge</h1>
+      <p class="lede">
+        <strong>Problem &amp; Hypothesis:</strong> Cross-origin web tools and local ACP agents should connect through attenuated, user-mediated channels without exposing ambient cookies, raw DOM state, local filesystem paths, or URL-embedded bearer secrets. A Hub Broker handing off single-tool <code>MessagePort</code> channels, stripping hostile <code>cwd</code>/<code>mcpServers</code> fields, framing binary streams via <code>portwire</code>, and resuming SSE via <code>Last-Event-ID</code> isolates every boundary cleanly.
+      </p>
+    </section>
+
+    <section class="why-callout" aria-label="Falsifiable signals and quick start">
+      <div class="why-callout-grid">
+        <div class="why-callout-item">
+          <span class="why-label">Confirm signal</span>
+          <p>Transferred <code>MessagePort</code> reaches exactly 1 tool while sibling calls fail with <code>-32602</code>; hostile <code>cwd: "/etc"</code> and <code>mcpServers</code> are stripped before the ACP Worker executes; <code>portwire</code> round-trips 32 KiB buffers, nested ports, and streams byte-identically; <code>Last-Event-ID</code> resumes SQLite SSE with zero drops or duplicates.</p>
+        </div>
+        <div class="why-callout-item">
+          <span class="why-label">Security boundary</span>
+          <p>Bearer and channel secrets are rejected with <code>400 URL_SECRET_FORBIDDEN</code> if placed in query strings (<code>?token=</code>) or paths (<code>/mcp/live/&lt;ch&gt;/&lt;tok&gt;</code>). Live tabs register only <code>SHA-256(origin:secret)</code> and authenticate via request headers.</p>
+        </div>
+        <div class="why-callout-item">
+          <span class="why-label">What to try first</span>
+          <p>Run the <strong>3 Quickstart Probes</strong> below: grant a 1-tool <code>MessagePort</code> and test sibling refusal, inject hostile ACP params into <code>/acp-worker.js</code>, and compare <code>portwire</code> binary framing against naive <code>JSON.stringify</code>.</p>
+        </div>
+      </div>
+    </section>
+
+    <nav class="lab-jump-bar" aria-label="Quick section navigation">
+      <a class="jump-pill jump-pill-demo" href="#live-demo">&#9654; Live Patch Bay</a>
+      <a class="jump-pill" href="#bench-intent">1. Intent MessagePort</a>
+      <a class="jump-pill" href="#bench-acp">2. ACP Worker &amp; SSE</a>
+      <a class="jump-pill" href="#bench-portwire">3. portwire Binary</a>
+      <a class="jump-pill" href="#bench-storage">4. Partitioning &amp; Live Hash</a>
+    </nav>
+
+    <figure class="diagram-card" aria-label="Architecture of MessagePort intent handoff, ACP permission gating, and SQLite Durable Object broker">
+      <div class="arch-head">
+        <span class="arch-kicker">Architecture</span>
+        <span class="arch-heading">Origin-Attenuated MessagePort Handoff + Hub-Mediated ACP &amp; Durable Object Stream</span>
+      </div>
+
+      <div class="arch-origin-zone">
+        <div class="arch-zone-label">Browser Runtime · Separate Origins &amp; Execution Contexts</div>
+        <div class="arch-flow">
+          <div class="arch-node arch-node-client">
+            <span class="arch-node-tag">Untrusted Site</span>
+            <strong class="arch-node-title">Requesting Page</strong>
+            <code class="arch-code-pill">pick(intent) / acp.prompt()</code>
+            <ul class="arch-bullets">
+              <li>Holds only 1-tool <code>MessagePort</code></li>
+              <li>Cannot read provider cookies or DOM</li>
+              <li>Cannot select <code>cwd</code> or auto-approve permissions</li>
+            </ul>
+          </div>
+
+          <div class="arch-connector" aria-hidden="true">
+            <span class="arch-edge-label">MessagePort / RPC</span>
+            <svg class="arch-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 4v16M6 14l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+
+          <div class="arch-node arch-node-broker">
+            <span class="arch-node-tag">First-Party Hub</span>
+            <strong class="arch-node-title">Hub Broker &amp; Consent UI</strong>
+            <code class="arch-code-pill">top-level popup · window.top === window</code>
+            <ol class="arch-steps">
+              <li>Verifies <code>event.origin</code> &amp; <code>event.source</code></li>
+              <li>Strips hostile <code>cwd</code> &amp; <code>mcpServers</code></li>
+              <li>Routes <code>session/request_permission</code> to owner UI only</li>
+              <li>Frames binary buffers &amp; streams over 15 KiB <code>portwire</code> chunks</li>
+            </ol>
+          </div>
+
+          <div class="arch-connector" aria-hidden="true">
+            <span class="arch-edge-label">Attenuated / Gated</span>
+            <svg class="arch-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 4v16M6 14l6 6 6-6" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </div>
+
+          <div class="arch-outcomes">
+            <div class="arch-node arch-node-allow">
+              <span class="arch-status arch-status-allow">Isolated Provider</span>
+              <strong class="arch-node-title">Opaque Tool Frame <span class="arch-inline-file">/tool-provider.html</span></strong>
+              <code class="arch-code-pill arch-code-allow">sandbox="allow-scripts" · origin="null"</code>
+              <p class="arch-footnote">Allows granted tool; rejects sibling calls with <code>-32602</code>.</p>
+            </div>
+
+            <div class="arch-node arch-node-allow">
+              <span class="arch-status arch-status-allow">Worker Agent</span>
+              <strong class="arch-node-title">Dedicated Worker <span class="arch-inline-file">/acp-worker.js</span></strong>
+              <code class="arch-code-pill arch-code-allow">cwd="/sandbox/hub-workspace"</code>
+              <p class="arch-footnote">Pauses until Hub Owner approves or denies permission.</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="arch-worker-bar">
+          <div class="arch-worker-head">
+            <strong class="arch-worker-title">Cloudflare Worker + BridgeRegistry SQLite Durable Object</strong>
+            <span class="arch-worker-badge">Header Auth · Zero URL Secrets</span>
+          </div>
+          <p class="arch-worker-desc">
+            Persists registered intents (<code>/api/hub/intents</code>), ordered ACP events for <code>Last-Event-ID</code> SSE resume (<code>/api/acp/stream</code>), and <code>SHA-256(origin:secret)</code> live-tab hashes (<code>/api/live-bridge/register</code>). Rejects <code>?token=</code> or <code>/mcp/live/&lt;ch&gt;/&lt;tok&gt;</code> with <code>400 URL_SECRET_FORBIDDEN</code>.
+          </p>
+        </div>
+      </div>
+
+      <figcaption>
+        Every cross-boundary call is attenuated at the transport layer: 1-tool <code>MessagePort</code> for site tools, Hub-sanitized ACP sessions for agents, 15 KiB binary frames for WebRTC pipes, and origin-bound SHA-256 digests with header auth for live tabs.
+      </figcaption>
+    </figure>
+
+    <div id="live-demo" class="live-demo-anchor" tabindex="-1"></div>
+
+    <section class="try-section" aria-labelledby="try-heading">
+      <div class="section-header">
+        <h2 id="try-heading">3 Quickstart Probes</h2>
+        <span id="try-feedback" class="inline-status" aria-live="polite"></span>
+      </div>
+      <div class="try-grid">
+        <article class="try-card">
+          <h3>1. Attenuate a 1-Tool MessagePort</h3>
+          <p>
+            Authorizes <code>catalog.search_books</code> via DO SQLite, transfers a single-tool <code>MessagePort</code> into the opaque provider iframe, calls the allowed tool, and proves <code>catalog.delete_inventory</code> is refused with <code>-32602</code>.
+          </p>
+          <div class="try-actions">
+            <button type="button" id="quick-intent-btn" class="primary-btn">Run 1-Tool Handoff &amp; Escalation Test</button>
+          </div>
+        </article>
+
+        <article class="try-card">
+          <h3>2. Strip Hostile ACP Params &amp; Gate Permission</h3>
+          <p>
+            Sends malicious <code>cwd: "/etc"</code> and <code>mcpServers: ["http://evil.invalid"]</code> into both <code>/acp-worker.js</code> and DO SQLite, proves stripping, rejects site auto-approve forgery, and queues permission for Hub Owner review.
+          </p>
+          <div class="try-actions">
+            <button type="button" id="quick-acp-btn" class="primary-btn">Run Hostile ACP Payload Probe</button>
+          </div>
+        </article>
+
+        <article class="try-card">
+          <h3>3. Compare portwire vs. JSON.stringify</h3>
+          <p>
+            Sends a 32 KiB <code>Uint8Array</code>, a live nested <code>MessagePort</code>, and a 4-chunk <code>ReadableStream</code> over a 15 KiB byte pipe vs. naive <code>JSON.stringify</code> to verify lossless round-trip vs. silent corruption.
+          </p>
+          <div class="try-actions">
+            <button type="button" id="quick-portwire-btn" class="primary-btn">Run Binary Framing Matrix</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- BENCH 1: Single-Tool MessagePort Intent Picker -->
+    <section id="bench-intent" class="panel" aria-labelledby="bench-intent-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="bench-intent-heading">1. Single-Tool MessagePort Intent Picker (Site ↔ Hub ↔ Opaque Provider)</h2>
+          <p class="panel-sub">
+            Queries <code>GET /api/hub/intents</code>, records a grant in SQLite (<code>POST /api/hub/handoff</code>), and transfers a real <code>MessageChannel</code> port bound to one tool with <code>event.origin</code> verification.
+          </p>
+        </div>
+        <span id="intent-grant-pill" class="pill pill-neutral">No active port</span>
+      </div>
+
+      <div class="two-col-grid">
+        <div class="sub-pane">
+          <h3>Hub Registry &amp; Intent Discovery</h3>
+          <form id="intent-search-form" class="inline-form">
+            <label class="sr-only" for="intent-query-input">Intent query</label>
+            <input id="intent-query-input" type="text" value="find books about capability browsers" placeholder="e.g. search books or find meeting slot">
+            <button type="submit" class="secondary-btn">Search Intents</button>
+          </form>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th scope="col">Tool</th>
+                  <th scope="col">Provider Origin</th>
+                  <th scope="col">Score</th>
+                  <th scope="col">Handoff</th>
+                </tr>
+              </thead>
+              <tbody id="intent-matches-tbody"></tbody>
+            </table>
+          </div>
+
+          <div class="action-row">
+            <button type="button" id="open-popup-hub-btn" class="secondary-btn">Open Top-Level Hub Popup</button>
+            <button type="button" id="register-custom-tool-btn" class="secondary-btn">Register Custom Provider in DO</button>
+          </div>
+
+          <h3 class="mt-sm">Site Consumer (Holds Only Transferred MessagePort)</h3>
+          <div class="action-row">
+            <button type="button" id="call-granted-tool-btn" class="primary-btn">Call Granted Tool</button>
+            <button type="button" id="call-sibling-tool-btn" class="danger-btn">Attempt Sibling Tool (delete_inventory)</button>
+            <button type="button" id="list-port-tools-btn" class="secondary-btn">Call tools/list on Port</button>
+          </div>
+          <pre tabindex="0" class="code-view compact-pre"><code id="intent-output" data-lang="json">Click "Grant 1-Tool Port" on any row above or run Quickstart Probe #1.</code></pre>
+        </div>
+
+        <div class="sub-pane">
+          <h3>Live Opaque Tool Provider Frame (<code>sandbox="allow-scripts"</code>)</h3>
+          <p class="panel-sub">
+            Zero cookies, zero <code>localStorage</code>, zero parent DOM access. Enforces single-tool attenuation directly on the transferred <code>MessagePort</code>.
+          </p>
+          <iframe id="tool-provider-frame" class="provider-frame" sandbox="allow-scripts" src="/tool-provider.html" title="Opaque-origin tool provider sandbox"></iframe>
+          <h3 class="mt-sm">Handoff &amp; Isolation Verification Record</h3>
+          <pre tabindex="0" class="code-view compact-pre"><code id="handoff-record-output" data-lang="json">No handoff recorded yet.</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- BENCH 2: Permission-Gated Worker ACP Agent & SSE Resume -->
+    <section id="bench-acp" class="panel" aria-labelledby="bench-acp-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="bench-acp-heading">2. Permission-Gated Worker ACP Agent &amp; Streamable SSE <code>Last-Event-ID</code> Resume</h2>
+          <p class="panel-sub">
+            Runs real ACP JSON-RPC over <code>/acp-worker.js</code> + Cloudflare DO SQLite (<code>/api/acp/rpc</code>, <code>/api/acp/permission</code>, <code>/api/acp/stream</code>). Strips hostile <code>cwd</code>/<code>mcpServers</code> and gates <code>session/request_permission</code> exclusively in the Hub Owner panel.
+          </p>
+        </div>
+        <span id="acp-session-pill" class="pill pill-neutral">ACP: Idle</span>
+      </div>
+
+      <div class="two-col-grid">
+        <div class="sub-pane">
+          <h3>Hostile Client Payload Controls</h3>
+          <div class="form-grid">
+            <div class="field">
+              <label for="acp-hostile-cwd">Attempted client <code>cwd</code> (hostile)</label>
+              <input id="acp-hostile-cwd" type="text" value="/etc">
+            </div>
+            <div class="field">
+              <label for="acp-hostile-mcp">Attempted client <code>mcpServers[0].url</code> (hostile)</label>
+              <input id="acp-hostile-mcp" type="text" value="http://evil.invalid/mcp">
+            </div>
+            <div class="field full-span">
+              <label for="acp-prompt-input">Prompt text</label>
+              <input id="acp-prompt-input" type="text" value="Search catalog books on capability-based browsers">
+            </div>
+          </div>
+
+          <div class="action-row mt-sm">
+            <button type="button" id="acp-init-session-btn" class="primary-btn">1. Initialize &amp; Send Hostile session/new</button>
+            <button type="button" id="acp-send-prompt-btn" class="secondary-btn">2. Send session/prompt</button>
+            <button type="button" id="acp-forge-perm-btn" class="danger-btn">3. Site Auto-Approve Forgery Probe</button>
+          </div>
+
+          <div class="permission-box mt-sm" aria-live="polite">
+            <div class="permission-head">
+              <strong>Hub Owner Permission Queue (Exclusive to Hub UI)</strong>
+              <span id="acp-perm-badge" class="pill pill-neutral">0 pending</span>
+            </div>
+            <p id="acp-perm-desc" class="panel-sub">No pending <code>session/request_permission</code> requests. Send a prompt to pause the Worker agent here.</p>
+            <div class="action-row">
+              <button type="button" id="acp-approve-btn" class="primary-btn" disabled>Approve Once (Hub Owner)</button>
+              <button type="button" id="acp-deny-btn" class="danger-btn" disabled>Deny (Hub Owner)</button>
+            </div>
+          </div>
+
+          <h3 class="mt-sm">Worker + Hub Broker Sanitization Audit</h3>
+          <pre tabindex="0" class="code-view compact-pre"><code id="acp-audit-output" data-lang="json">Run step 1 to observe hostile cwd/mcpServers stripping in both /acp-worker.js and DO SQLite.</code></pre>
+        </div>
+
+        <div class="sub-pane">
+          <h3>Durable Object SSE Stream &amp; <code>Last-Event-ID</code> Drop/Resume Test</h3>
+          <p class="panel-sub">
+            Connects via <code>fetch("/api/acp/stream")</code> with <code>Acp-Connection-Id</code> header (never query strings), simulates a mid-stream drop after 2 frames (<code>maxEvents=2</code>), then reconnects with <code>Last-Event-ID: 2</code> to verify zero duplicates and zero dropped frames.
+          </p>
+          <div class="action-row">
+            <button type="button" id="sse-drop-resume-btn" class="primary-btn">Run Drop-at-Frame-2 &amp; Last-Event-ID Resume</button>
+            <button type="button" id="sse-read-all-btn" class="secondary-btn">Replay Full Stream from ID 0</button>
+          </div>
+
+          <div class="metric-strip mt-sm" aria-live="polite">
+            <div class="metric-chip">
+              <span class="metric-label">Chunk 1 (before drop)</span>
+              <strong id="sse-chunk1-seqs">—</strong>
+            </div>
+            <div class="metric-chip">
+              <span class="metric-label">Chunk 2 (Last-Event-ID)</span>
+              <strong id="sse-chunk2-seqs">—</strong>
+            </div>
+            <div class="metric-chip">
+              <span class="metric-label">Integrity Check</span>
+              <strong id="sse-integrity-verdict">—</strong>
+            </div>
+          </div>
+
+          <pre tabindex="0" class="code-view tall-pre"><code id="sse-stream-output" data-lang="wire">Initialize an ACP session and send a prompt, then click "Run Drop-at-Frame-2 &amp; Last-Event-ID Resume".</code></pre>
+        </div>
+      </div>
+    </section>
+
+    <!-- BENCH 3: portwire Binary Framing vs Naive JSON.stringify -->
+    <section id="bench-portwire" class="panel" aria-labelledby="bench-portwire-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="bench-portwire-heading">3. <code>portwire</code> Binary Framing vs. Naive <code>JSON.stringify</code> DataChannel Check</h2>
+          <p class="panel-sub">
+            Executes real payloads across a 15 KiB-framed loopback byte pipe (<code>/lib/portwire.js</code>) side-by-side with naive <code>JSON.stringify</code>/<code>JSON.parse</code> DataChannel transport.
+          </p>
+        </div>
+        <span id="portwire-pill" class="pill pill-neutral">Ready</span>
+      </div>
+
+      <div class="action-row">
+        <button type="button" id="pw-run-all-btn" class="primary-btn">Run All 3 Framing Checks</button>
+        <button type="button" id="pw-run-buffer-btn" class="secondary-btn">Test 32 KiB ArrayBuffer / Uint8Array</button>
+        <button type="button" id="pw-run-port-btn" class="secondary-btn">Test Nested MessagePort RPC</button>
+        <button type="button" id="pw-run-stream-btn" class="secondary-btn">Test ReadableStream Back-Pressure</button>
+      </div>
+
+      <div class="table-wrap mt-sm">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th scope="col">Payload Type</th>
+              <th scope="col">portwire Binary Frames (&lt;= 15 KiB)</th>
+              <th scope="col">Naive JSON.stringify DataChannel</th>
+              <th scope="col">Verdict</th>
+            </tr>
+          </thead>
+          <tbody id="portwire-results-tbody"></tbody>
+        </table>
+      </div>
+
+      <pre tabindex="0" class="code-view compact-pre mt-sm"><code id="portwire-detail-output" data-lang="json">Run any framing check above to inspect SHA-256 digests, wire frame counts, and naive JSON corruption output.</code></pre>
+    </section>
+
+    <!-- BENCH 4: Storage Partitioning, Live-Tab SHA-256 Bridge & bridge.mjs -->
+    <section id="bench-storage" class="panel" aria-labelledby="bench-storage-heading">
+      <div class="panel-header">
+        <div>
+          <h2 id="bench-storage-heading">4. Storage Partitioning, Live-Tab Origin-Bound Hash Bridge &amp; <code>bridge.mjs</code> Quickstart</h2>
+          <p class="panel-sub">
+            Compares embedded/opaque iframe storage isolation against a top-level Hub popup, verifies <code>SHA-256(origin:secret)</code> Live-Tab registration with zero URL secrets, and provides a copyable header-authenticated <code>bridge.mjs</code> snippet.
+          </p>
+        </div>
+        <span id="live-bridge-pill" class="pill pill-neutral">Live Tab: Unregistered</span>
+      </div>
+
+      <div class="two-col-grid">
+        <div class="sub-pane">
+          <h3>Live-Tab SHA-256 Origin-Bound Bridge (Zero URL Secrets)</h3>
+          <p class="panel-sub">
+            Browser generates a 256-bit local secret, hashes <code>SHA-256(origin + ":" + secret)</code> locally, and registers only the digest in DO SQLite.
+          </p>
+          <div class="action-row">
+            <button type="button" id="live-register-btn" class="primary-btn">1. Register Origin-Bound Hash</button>
+            <button type="button" id="live-invoke-ok-btn" class="secondary-btn">2. Invoke (Valid Header Auth)</button>
+            <button type="button" id="live-invoke-spoof-btn" class="danger-btn">3. Spoofed Origin Replay (401)</button>
+            <button type="button" id="live-url-secret-btn" class="danger-btn">4. Legacy URL Secret Probe (400)</button>
+            <button type="button" id="live-revoke-btn" class="secondary-btn">5. Disconnect Tab (DELETE)</button>
+          </div>
+          <pre tabindex="0" class="code-view compact-pre mt-sm"><code id="live-bridge-output" data-lang="json">Click "1. Register Origin-Bound Hash" to test SHA-256 origin-bound header auth vs. forbidden URL token paths.</code></pre>
+
+          <h3 class="mt-sm">Storage Partitioning vs. Top-Level Hub Check</h3>
+          <div class="action-row">
+            <button type="button" id="storage-probe-btn" class="secondary-btn">Run Storage Partitioning Snapshot</button>
+            <button type="button" id="storage-popup-btn" class="secondary-btn">Test Top-Level Hub Popup Storage</button>
+          </div>
+          <pre tabindex="0" class="code-view compact-pre mt-sm"><code id="storage-probe-output" data-lang="json">Click "Run Storage Partitioning Snapshot" to compare top-level vs. opaque embedded contexts.</code></pre>
+        </div>
+
+        <div class="sub-pane">
+          <div class="code-head">
+            <h3>Copyable <code>bridge.mjs</code> Quickstart (Header / First-Message Auth)</h3>
+            <button type="button" id="copy-bridge-btn" class="secondary-btn">Copy Snippet</button>
+          </div>
+          <p class="panel-sub">
+            Node 22+ zero-dependency bridge for piping a local stdio ACP agent to a remote Hub without putting bearer secrets in WebSocket or HTTP URLs.
+          </p>
+          <pre tabindex="0" class="code-view tall-pre"><code id="bridge-snippet-code" data-lang="js"></code></pre>
+          <span id="copy-feedback" class="inline-status" aria-live="polite"></span>
+        </div>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

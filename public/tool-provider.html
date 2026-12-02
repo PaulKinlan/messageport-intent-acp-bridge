@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Isolated Tool Provider — MessagePort Intent &amp; ACP Bridge</title>
+  <link rel="stylesheet" href="/tool-provider.css">
+  <script type="module" src="/tool-provider.js"></script>
+</head>
+<body>
+  <div class="provider-wrap">
+    <div class="provider-head">
+      <span class="provider-title">Opaque Tool Provider (&lt;iframe sandbox="allow-scripts"&gt;)</span>
+      <span id="provider-origin-badge" class="provider-badge">origin: checking</span>
+    </div>
+    <div id="provider-isolation" class="provider-meta">Inspecting cookie, localStorage, and parent DOM isolation...</div>
+    <pre id="provider-log" class="provider-pre" tabindex="0">Waiting for attenuated single-tool MessagePort handoff from Hub...</pre>
+  </div>
+</body>
+</html>
